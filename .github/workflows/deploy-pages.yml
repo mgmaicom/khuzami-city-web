@@ -1,0 +1,40 @@
+name: Deploy compiled game to Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      export_zip_url:
+        description: Short-lived link to the compiled Web export archive
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download compiled Web export
+        env:
+          EXPORT_ZIP_URL: ${{ inputs.export_zip_url }}
+        run: |
+          mkdir -p site
+          curl --fail --silent --show-error --location "$EXPORT_ZIP_URL" -o "$RUNNER_TEMP/web-export.zip"
+          unzip -q "$RUNNER_TEMP/web-export.zip" -d site
+          test -s site/index.html
+          find site -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
